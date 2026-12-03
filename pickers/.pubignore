@@ -1,0 +1,10 @@
+# Dart and Flutter build state
+.dart_tool/
+.packages
+.pub/
+build/
+coverage/
+pubspec.lock
+pubspec_overrides.yaml
+*.iml
+.idea/

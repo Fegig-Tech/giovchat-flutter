@@ -1,0 +1,31 @@
+name: giovchat_pickers
+description: >-
+  The system photo picker and document picker for the Giov chat (giovchat), ready to pass as
+  GiovChat(attachmentPicker: ...). Built on image_picker and file_picker.
+version: 0.1.0
+homepage: https://giovchat.app
+repository: https://github.com/Fegig-Tech/giovchat-flutter/tree/main/pickers
+issue_tracker: https://github.com/Fegig-Tech/giovchat-flutter/issues
+documentation: https://giovchat.app/docs/mobile/flutter
+topics:
+  - chat
+  - live-chat
+  - file-picker
+  - image-picker
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  file_picker: ">=8.0.0 <11.0.0"
+  giovchat: ^0.3.0
+  image_picker: ">=1.0.0 <2.0.0"
+
+dev_dependencies:
+  flutter_lints: ">=3.0.0 <5.0.0"
+  flutter_test:
+    sdk: flutter
+  http: ">=1.1.0 <2.0.0"

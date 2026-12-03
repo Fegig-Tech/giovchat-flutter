@@ -2,6 +2,8 @@
 
 The Giov live chat for Flutter apps: the same conversation your website visitors have with the web widget, as a native screen. Widget settings (colours, greeting, pre-chat fields, GiovBot name and avatar, attachment policy, branding) are managed in the **Agent Dashboard**; the SDK fetches them with your tenant key.
 
+**Install guide:** [giovchat.app/docs/mobile/flutter](https://giovchat.app/docs/mobile/flutter)
+
 It matches the React Native SDK 0.2 and implements the Giov visitor protocol v1. Full documentation: [giovchat.app/docs](https://giovchat.app/docs).
 
 What you get:
@@ -38,22 +40,32 @@ Links and attachments open with `url_launcher`'s `launchUrl` (no `canLaunchUrl` 
 
 ### Attachment pickers
 
-The attach button appears only when you pass an `attachmentPicker`, and the SDK ships none. The examples below use [`file_picker`](https://pub.dev/packages/file_picker), [`image_picker`](https://pub.dev/packages/image_picker) and [`mime`](https://pub.dev/packages/mime); each plugin's own README is the reference for its setup. What they need:
+The attach button appears only when you pass an `attachmentPicker`; the core package has no plugin dependencies. The `giovchat_pickers` add-on package has a ready one (the system photo picker and document picker, through [`image_picker`](https://pub.dev/packages/image_picker) and [`file_picker`](https://pub.dev/packages/file_picker)):
 
-| Platform | `image_picker` (photos) | `file_picker` (documents) |
-|---|---|---|
-| iOS (`ios/Runner/Info.plist`) | `NSPhotoLibraryUsageDescription`; also `NSCameraUsageDescription` if you take photos and `NSMicrophoneUsageDescription` if you record video | `NSPhotoLibraryUsageDescription` if you pick from the photo library (`FileType.image` / `media`); none for documents |
-| Android | nothing (it uses the system photo picker) | nothing (it uses the system document picker) |
-| macOS (both `.entitlements` files) | `com.apple.security.files.user-selected.read-only` | `com.apple.security.files.user-selected.read-only` |
-| Web | works; files come back as bytes or a stream | works; use `withData: true`, file paths are not available |
+```yaml
+dependencies:
+  giovchat_pickers: ^0.1.0
+```
+
+```dart
+GiovChat(tenantKey: 'YOUR_WORKSPACE_ID', attachmentPicker: giovSystemPicker(context))
+```
+
+Or write your own (examples below use [`file_picker`](https://pub.dev/packages/file_picker), [`image_picker`](https://pub.dev/packages/image_picker) and [`mime`](https://pub.dev/packages/mime)); each plugin's own README is the reference for its setup. What the plugins need on each platform:
+
+| Platform | What to add |
+|---|---|
+| iOS, `ios/Runner/Info.plist` | `NSPhotoLibraryUsageDescription` (the photo picker, and `image_picker` on iOS 13 and older); `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` only if your own code lets people take photos or record video. App Review rejects an app that links the photo code without the string, so add it even though the iOS 14+ photo picker runs outside your app. |
+| iOS, `ios/Podfile` | `file_picker` links code for photos, audio and documents. The add-on only uses documents, so turn the rest off in `post_install` with `config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)', 'PICKER_MEDIA=0', 'PICKER_AUDIO=0']`. `PICKER_MEDIA=0` is the one that removes the photo-library code and its purpose-string requirement from `file_picker`; `image_picker` still needs the `Info.plist` string above for the photo picker. |
+| Android, `AndroidManifest.xml` | Nothing for the pickers themselves: no storage or media permission is needed (photo picker and `ACTION_OPEN_DOCUMENT`). On Android 12 and older, add the Play-services photo-picker backport to your `<application>` so `image_picker` shows the same picker: a `<service android:name="com.google.android.gms.metadata.ModuleDependencies" android:enabled="false" android:exported="false"><intent-filter><action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES"/></intent-filter><meta-data android:name="photopicker_activity:0:required" android:value=""/></service>` (needs `xmlns:tools` and `tools:ignore="MissingClass"` on it). Without it, older phones fall back to the document picker. |
+| macOS, both `.entitlements` files | `com.apple.security.files.user-selected.read-only` |
+| Web | Works; picked files come back as bytes. |
 
 For example, in `Info.plist`:
 
 ```xml
 <key>NSPhotoLibraryUsageDescription</key>
 <string>Choose photos to send in the support chat.</string>
-<key>NSCameraUsageDescription</key>
-<string>Take a photo to send in the support chat.</string>
 ```
 
 ### Web
@@ -108,7 +120,7 @@ With a controller you own, `GiovChat` never disposes it, and when the screen is 
 | `primaryColor` | Overrides the dashboard's brand colour. |
 | `styleOverrides` | Fonts and colours per surface, the footer included (see Theming). |
 | `locale`, `strings` | Interface language (`'fr'`, `'pt-BR'`, …) and string replacements. |
-| `attachmentPicker` | Your file/image picker. Without it the attach button is hidden. |
+| `attachmentPicker` | Your file/image picker (the `giovchat_pickers` add-on has a ready one). Without it the attach button is hidden. |
 | `ratingCard`, `answerFeedback` | Draw the conversation rating card and the thumbs under GiovBot answers (both default `true`); see "Ratings and answer feedback". |
 | `onRatingRequested`, `onRatingSubmitted`, `onAnswerFeedback` | Callbacks for the controller the widget creates. |
 | `onOpenUrl` | How links and attachments open (default: `url_launcher`). Only `http(s)` and `mailto` links reach it. |
@@ -164,7 +176,7 @@ GiovChat(
 
 ## Attachments
 
-Attachments appear once the conversation has started, when you pass an `attachmentPicker` **and** the published GiovBot agent allows them (Dashboard → GiovBot → agent settings). Visitors can pick only the types and sizes the agent allows, up to 5 files per message; the server checks again. The SDK ships no picker: return `GiovPickedFile`s from yours, or `[]` when the visitor cancels. The request tells you the allowed MIME types, the file count and the size limit.
+Attachments appear once the conversation has started, when the published GiovBot agent allows them (Dashboard → GiovBot → agent settings). Without an `attachmentPicker` the attach button is hidden; the `giovchat_pickers` add-on package has a ready one (`attachmentPicker: giovSystemPicker(context)`), or pass your own. Visitors can pick only the types and sizes the agent allows, up to 5 files per message; the chat shows the usual message for a file it refuses, and the server checks again. A custom picker returns `GiovPickedFile`s, or `[]` when the visitor cancels. The request tells you the allowed MIME types, the file count and the size limit.
 
 ```dart
 // file_picker: documents and images

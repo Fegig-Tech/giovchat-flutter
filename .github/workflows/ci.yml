@@ -46,3 +46,32 @@ jobs:
 
       - name: Publish dry run
         run: flutter pub publish --dry-run
+
+      # The giovchat_pickers add-on (pickers/) is its own package: the core's analyzer skips it
+      # (analysis_options.yaml) and the formatting check above already covers its files. Here it uses the
+      # core next to it (pickers/pubspec_overrides.yaml); the published package depends on pub.dev's giovchat.
+      - name: Pickers, install dependencies
+        run: flutter pub get
+        working-directory: pickers
+
+      - name: Pickers, analyze
+        run: flutter analyze
+        working-directory: pickers
+
+      - name: Pickers, test
+        run: flutter test
+        working-directory: pickers
+
+      # A publish dry run resolves the add-on's hosted giovchat constraint, which only works once that
+      # core version is on pub.dev (the release run checks this before publishing the add-on).
+      - name: Pickers, is the core on pub.dev yet
+        id: core-published
+        run: |
+          VERSION=$(sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*$/\1/p' pubspec.yaml | head -n 1)
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/giovchat/versions/$VERSION")
+          if [ "$STATUS" = "200" ]; then echo "published=true" >> "$GITHUB_OUTPUT"; else echo "published=false" >> "$GITHUB_OUTPUT"; echo "::notice::giovchat $VERSION is not on pub.dev yet (HTTP $STATUS); the add-on's publish dry run is skipped"; fi
+
+      - name: Pickers, publish dry run
+        if: steps.core-published.outputs.published == 'true'
+        run: flutter pub publish --dry-run
+        working-directory: pickers

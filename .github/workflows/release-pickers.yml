@@ -1,0 +1,128 @@
+name: Release giovchat_pickers
+
+# The add-on package in pickers/ is published on its own, from its own tag: the SDK release workflow in the
+# private repository pushes `giovchat_pickers-v<version>` beside `v<version>` (once per add-on version).
+# pub.dev automated publishing needs one tag pattern per package, so the Admin tab of `giovchat_pickers` is set to
+# repository Fegig-Tech/giovchat-flutter, tag pattern `giovchat_pickers-v{{version}}` and environment pub.dev
+# (docs/sdk-releases.md in the private repository). A `v*` tag never matches that pattern, so `release.yml`
+# (the giovchat package) cannot publish the add-on, and this workflow cannot publish giovchat.
+on:
+  push:
+    tags: ['giovchat_pickers-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pickers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish giovchat_pickers to pub.dev
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the add-on version
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*$/\1/p' pickers/pubspec.yaml | head -n 1)
+          CORE_VERSION=$(sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*$/\1/p' pubspec.yaml | head -n 1)
+          echo "pickers version: $VERSION, giovchat version in this tree: $CORE_VERSION, tag: $GITHUB_REF_NAME"
+          if [ -z "$VERSION" ] || [ -z "$CORE_VERSION" ]; then
+            echo "::error::Could not read the versions from pubspec.yaml and pickers/pubspec.yaml"; exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "giovchat_pickers-v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pickers/pubspec.yaml version $VERSION (expected giovchat_pickers-v$VERSION)"; exit 1
+          fi
+          if grep -Eq '^dependency_overrides:|^[[:space:]]+path:' pickers/pubspec.yaml; then
+            echo "::error::pickers/pubspec.yaml has a path dependency or dependency_overrides; pub.dev needs a hosted giovchat constraint"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "core_version=$CORE_VERSION" >> "$GITHUB_OUTPUT"
+
+      # Outside the checkout, so the notes never end up in the published archive.
+      - name: Extract the release notes from pickers/CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {on=1; next} /^## \[/ {if (on) exit} on' pickers/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::pickers/CHANGELOG.md has no '## [$VERSION]' section with content"; exit 1
+          fi
+          cat "$RUNNER_TEMP/notes.md"
+
+      # The add-on needs the giovchat version released with it. Both release runs wait for approval in `pub.dev`:
+      # approve giovchat's first, then this one. A few minutes of waiting cover pub.dev's own delay; after that,
+      # re-run this workflow once giovchat is on pub.dev.
+      - name: Wait for giovchat on pub.dev
+        env:
+          CORE_VERSION: ${{ steps.version.outputs.core_version }}
+        run: |
+          for attempt in $(seq 1 20); do
+            STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/giovchat/versions/$CORE_VERSION" || true)
+            if [ "$STATUS" = "200" ]; then echo "giovchat $CORE_VERSION is on pub.dev"; exit 0; fi
+            echo "giovchat $CORE_VERSION is not on pub.dev yet (HTTP $STATUS); attempt $attempt of 20"
+            sleep 30
+          done
+          echo "::error::giovchat $CORE_VERSION is not on pub.dev. Approve the giovchat release run (tag v$CORE_VERSION) first, then re-run this one."
+          exit 1
+
+      # setup-dart configures the pub.dev OIDC token for this job; the Flutter SDK's pub uses it.
+      - uses: dart-lang/setup-dart@v1
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      # Without the local override (pickers/pubspec_overrides.yaml points at the giovchat next to it), so what is
+      # analysed and tested here is what pub.dev users get: the add-on against the published giovchat.
+      - name: Install dependencies from pub.dev
+        working-directory: pickers
+        run: |
+          rm -f pubspec_overrides.yaml
+          flutter pub get
+
+      - name: Analyze
+        working-directory: pickers
+        run: flutter analyze
+
+      - name: Test
+        working-directory: pickers
+        run: flutter test
+
+      # The first version is published by hand (automated publishing needs an existing package), and a re-run
+      # must not fail on a version that is already out: skip versions pub.dev already has.
+      - name: Check whether pub.dev already has this version
+        id: published
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/giovchat_pickers/versions/$VERSION")
+          case "$STATUS" in
+            200) echo "::notice::giovchat_pickers $VERSION is already on pub.dev; skipping the publish"; echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "exists=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Unexpected HTTP $STATUS from pub.dev"; exit 1 ;;
+          esac
+
+      - name: Publish
+        if: steps.published.outputs.exists != 'true'
+        working-directory: pickers
+        run: flutter pub publish --force
+
+      # Not marked "latest": the repository's latest release stays the giovchat package's.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::The GitHub release $GITHUB_REF_NAME already exists; skipping"
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "giovchat_pickers $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest=false
+          fi

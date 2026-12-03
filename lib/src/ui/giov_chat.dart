@@ -146,7 +146,8 @@ class GiovChat extends StatefulWidget {
   /// Replace any interface string: `strings: (base) => base.copyWith(sendMessage: 'Envoyer')`.
   final GiovChatStrings Function(GiovChatStrings base)? strings;
 
-  /// Enables attachments with the host's own picker; without it the attach button is hidden.
+  /// Enables attachments with a picker; without it the attach button is hidden. The `giovchat_pickers`
+  /// add-on package has a ready one (the system photo picker and document picker).
   final GiovAttachmentPicker? attachmentPicker;
 
   /// How links and attachments open (default: `url_launcher`, external application). Only http(s)
@@ -369,7 +370,11 @@ class GiovChatState extends State<GiovChat> with WidgetsBindingObserver {
       _composing &&
       !_controller.sending &&
       !_busy &&
+      !_tooLong &&
       (_input.text.trim().isNotEmpty || _files.isNotEmpty);
+
+  /// A long paste is kept whole and flagged: nothing is cut silently, and Send waits until it fits.
+  bool get _tooLong => giovMessageTooLong(_input.text);
 
   Future<void> _send() async {
     if (!_canSend) return;
@@ -660,6 +665,12 @@ class GiovChatState extends State<GiovChat> with WidgetsBindingObserver {
                                 comment: comment, requestId: requestId);
                           }
                         : null,
+                    onNps: controller.ratingsSupported
+                        ? (requestId, score, comment) async {
+                            await controller.submitNps(score,
+                                comment: comment, requestId: requestId);
+                          }
+                        : null,
                     onVote: widget.answerFeedback && controller.ratingsSupported
                         ? (messageId, value, {reason}) =>
                             controller.submitAnswerFeedback(messageId, value,
@@ -706,6 +717,7 @@ class GiovChatState extends State<GiovChat> with WidgetsBindingObserver {
               setState(() {});
               if (value.trim().isNotEmpty) controller.notifyTyping();
             },
+            tooLong: _tooLong,
             onAttach: canAttach ? () => unawaited(_attachFiles()) : null,
             attachEnabled:
                 !controller.sending && _files.length < maxAttachedFiles,

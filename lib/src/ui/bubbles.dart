@@ -12,6 +12,7 @@ import 'attachment_views.dart';
 import 'brand_assets.dart';
 import 'chat_markdown.dart';
 import 'look.dart';
+import 'nps_views.dart';
 import 'rating_views.dart';
 
 /// The compact GiovBot avatar shown beside AI replies.
@@ -207,6 +208,7 @@ class MessageBubble extends StatelessWidget {
       this.onDiscard,
       this.showRatingCard = true,
       this.onRate,
+      this.onNps,
       this.onVote});
 
   final GiovMessage message;
@@ -216,6 +218,9 @@ class MessageBubble extends StatelessWidget {
 
   /// Answers the card; without it the card is read-only.
   final GiovRateCallback? onRate;
+
+  /// Answers the NPS survey card; without it the card is read-only.
+  final GiovNpsCallback? onNps;
 
   /// Thumbs under GiovBot answers; without it none are drawn.
   final GiovVoteCallback? onVote;
@@ -384,6 +389,11 @@ class MessageBubble extends StatelessWidget {
                         key: ValueKey('rating:${message.rating!.requestId}'),
                         block: message.rating!,
                         onRate: onRate),
+                  if (showRatingCard && message.nps != null && !visitor)
+                    GiovNpsCard(
+                        key: ValueKey('nps:${message.nps!.requestId}'),
+                        block: message.nps!,
+                        onAnswer: onNps),
                   if (!message.isStreaming)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),

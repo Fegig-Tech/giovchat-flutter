@@ -112,7 +112,7 @@ class _HomePageState extends State<HomePage> {
             controller: _chat,
             autoStart: false, // Already started in initState.
             onClose: () => Navigator.of(context).pop(),
-            // attachmentPicker: pickFiles, // See the README for a file_picker / image_picker adapter.
+            // attachmentPicker: pickFiles, // The giovchat_pickers package has a ready one.
           ),
         ),
       ),

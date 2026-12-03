@@ -150,6 +150,8 @@ GiovChatException ratingFailure(
     'request_replaced': GiovRatingProblem.requestReplaced,
     'rating_closed': GiovRatingProblem.ratingClosed,
     'too_many_changes': GiovRatingProblem.tooManyChanges,
+    'invalid_nps': GiovRatingProblem.invalidNps,
+    'nps_closed': GiovRatingProblem.npsClosed,
   };
   final problem = known[code];
   if (problem != null) {

@@ -22,3 +22,4 @@ example/.metadata
 # Not needed by package users (a .pubignore replaces .gitignore for publishing, so the lines above
 # are repeated here)
 .github/
+pickers/

@@ -151,7 +151,6 @@ class _GiovRatingCardState extends State<GiovRatingCard> {
         child: Semantics(
           container: true,
           label: '${strings.yourRating}: ${label(score)}',
-          excludeSemantics: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -170,6 +169,14 @@ class _GiovRatingCardState extends State<GiovRatingCard> {
                   button: true,
                   enabled: _pending == null,
                   label: strings.ratingChange,
+                  onTap: _pending != null
+                      ? null
+                      : () => setState(() {
+                            _pick = score;
+                            _comment.text = text ?? '';
+                            _error = null;
+                            _editing = true;
+                          }),
                   excludeSemantics: true,
                   child: InkWell(
                     key: const ValueKey('giov-rating-change'),
@@ -230,6 +237,7 @@ class _GiovRatingCardState extends State<GiovRatingCard> {
                     inMutuallyExclusiveGroup: true,
                     checked: _pick == n,
                     label: label(n),
+                    onTap: () => setState(() => _pick = n),
                     excludeSemantics: true,
                     child: InkWell(
                       key: ValueKey('giov-rating-face-$n'),
@@ -300,6 +308,7 @@ class _GiovRatingCardState extends State<GiovRatingCard> {
                 button: true,
                 enabled: canSend,
                 label: strings.ratingSend,
+                onTap: canSend ? () => unawaited(_submit()) : null,
                 excludeSemantics: true,
                 child: Material(
                   color: look.buttonColor.withAlpha(canSend ? 255 : 100),
@@ -326,6 +335,7 @@ class _GiovRatingCardState extends State<GiovRatingCard> {
                 Semantics(
                   button: true,
                   label: strings.ratingCancel,
+                  onTap: () => setState(() => _editing = false),
                   excludeSemantics: true,
                   child: InkWell(
                     key: const ValueKey('giov-rating-cancel'),
@@ -418,6 +428,7 @@ class _GiovAnswerFeedbackBarState extends State<GiovAnswerFeedbackBar> {
         button: true,
         selected: selected,
         label: up ? strings.answerGood : strings.answerBad,
+        onTap: () => unawaited(_tap(kind)),
         excludeSemantics: true,
         child: InkWell(
           key: ValueKey('giov-feedback-${kind.name}'),
@@ -627,6 +638,7 @@ class _RatingSheet extends StatelessWidget {
                     Semantics(
                       button: true,
                       label: look.strings.closeRating,
+                      onTap: () => Navigator.of(context).maybePop(),
                       excludeSemantics: true,
                       child: InkWell(
                         key: const ValueKey('giov-rating-sheet-close'),

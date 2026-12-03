@@ -50,6 +50,7 @@ export 'src/core/i18n.dart';
 export 'src/core/identity.dart';
 export 'src/core/markdown.dart';
 export 'src/core/models.dart' hide asMap, tryJsonDecode;
+export 'src/core/nps.dart' show maxNpsComment, npsPhase;
 export 'src/core/outbox.dart';
 export 'src/core/rating.dart';
 export 'src/core/session_store.dart';
@@ -63,8 +64,10 @@ export 'src/ui/branding.dart'
         giovFooterMinContrast,
         resolveGiovFooterStyle;
 export 'src/ui/bubbles.dart' show GiovBotMark;
+export 'src/ui/composer.dart' show giovMessageTooLong;
 export 'src/ui/chat_markdown.dart' show ChatMarkdown;
 export 'src/ui/giov_chat.dart' show GiovChat, GiovChatState;
+export 'src/ui/nps_views.dart' show GiovNpsCard, GiovNpsCallback;
 export 'src/ui/rating_views.dart' show showGiovRatingSheet;
 export 'src/ui/look.dart'
     show GiovUrlOpener, defaultGiovUrlOpener, parseBrandColor;

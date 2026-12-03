@@ -241,8 +241,14 @@ class FakeServer {
           ? _json({'registered': true})
           : _json({'error': 'not_found'}, pushStatus);
     }
-    if (path.endsWith('/rating') || path.contains('/feedback')) {
-      bump(path.endsWith('/rating') ? 'rating' : 'feedback');
+    if (path.endsWith('/rating') ||
+        path.endsWith('/nps') ||
+        path.contains('/feedback')) {
+      bump(path.endsWith('/rating')
+          ? 'rating'
+          : path.endsWith('/nps')
+              ? 'nps'
+              : 'feedback');
       final handler = ratingHandler;
       if (handler != null) return handler(request);
     }

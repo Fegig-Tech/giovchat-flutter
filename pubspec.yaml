@@ -2,11 +2,11 @@ name: giovchat
 description: >-
   Giov live chat for Flutter apps: a ready-made chat screen and a controller for the Giov visitor
   protocol, with realtime replies, an offline outbox, attachments and push.
-version: 0.2.0
+version: 0.3.0
 homepage: https://giovchat.app
 repository: https://github.com/Fegig-Tech/giovchat-flutter
 issue_tracker: https://github.com/Fegig-Tech/giovchat-flutter/issues
-documentation: https://giovchat.app/docs
+documentation: https://giovchat.app/docs/mobile/flutter
 topics:
   - chat
   - live-chat

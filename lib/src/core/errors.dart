@@ -95,6 +95,12 @@ enum GiovRatingProblem {
   /// `429 too_many_changes`: the card was changed 20 times.
   tooManyChanges,
 
+  /// `400 invalid_nps`: the NPS score is not 0 to 10, or the comment is over 1,000 characters.
+  invalidNps,
+
+  /// `409 nps_closed`: the survey is past `closesAt`; show the card read-only.
+  npsClosed,
+
   /// A 404 with no error code: an older server without these routes. Hide the controls.
   unsupported,
 }

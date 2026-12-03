@@ -510,6 +510,15 @@ void main() {
     await rig.finish();
   });
 
+  testWidgets('without a picker the attach button stays hidden',
+      (tester) async {
+    final rig = UiRig(tester);
+    await rig.show();
+    await rig.begin();
+    expect(find.byKey(const ValueKey('giov-attach')), findsNothing);
+    await rig.finish();
+  });
+
   testWidgets(
       'attachments render as an image box and as file rows with authenticated links',
       (tester) async {
@@ -654,25 +663,48 @@ void main() {
   });
 
   testWidgets(
-      'the composer keeps 2000 UTF-16 units like the server, cutting a paste without splitting an emoji',
+      'a paste over 2000 UTF-16 units is kept whole, warns under the composer, blocks Send and clears when it fits',
       (tester) async {
     final rig = UiRig(tester);
     await rig.show();
     final input = find.byKey(const ValueKey('giov-input'));
+    final warning = find.byKey(const ValueKey('giov-too-long'));
+    final send = find.byKey(const ValueKey('giov-send'));
     String text() => tester.widget<TextField>(input).controller!.text;
+    bool sendOn() => tester.widget<InkResponse>(send).onTap != null;
 
-    await tester.enterText(input, '${'a' * 1999}😀😀');
+    await tester.enterText(input, 'a' * 2000);
     await tester.pump();
-    expect(text(), 'a' * 1999,
-        reason: 'the emoji that would cross the limit is left out whole');
+    expect(warning, findsNothing);
+    expect(sendOn(), isTrue);
+
     await tester.enterText(input, 'b' * 2500);
     await tester.pump();
-    expect(text(), 'b' * 2000,
-        reason: 'a long paste is cut at the limit, not dropped');
+    expect(text(), 'b' * 2500, reason: 'a paste is never cut silently');
+    expect(warning, findsOneWidget);
+    expect(tester.widget<Text>(warning).data,
+        'Message is too long. Keep it under 2000 characters.');
+    expect(
+        find.ancestor(
+            of: warning,
+            matching: find.byWidgetPredicate(
+                (w) => w is Semantics && w.properties.liveRegion == true)),
+        findsOneWidget,
+        reason: 'announced to screen readers');
+    expect(sendOn(), isFalse, reason: 'Send waits until the message fits');
+
     await tester.enterText(input, '😀' * 1000);
     await tester.pump();
-    expect(text().length, 2000,
-        reason: 'counted in UTF-16 units, as String.length and the server do');
+    expect(warning, findsNothing,
+        reason: '1000 emoji are exactly 2000 UTF-16 units, as on the server');
+    await tester.enterText(input, '😀' * 1001);
+    await tester.pump();
+    expect(warning, findsOneWidget);
+
+    await tester.enterText(input, 'c' * 1500);
+    await tester.pump();
+    expect(warning, findsNothing, reason: 'the warning goes once it fits');
+    expect(sendOn(), isTrue);
     await rig.finish();
   });
 

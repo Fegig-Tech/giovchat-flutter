@@ -19,12 +19,13 @@ import 'attachments.dart';
 import 'errors.dart';
 import 'models.dart';
 import 'outbox.dart';
+import 'nps.dart';
 import 'rating.dart';
 import 'socket.dart';
 
 /// Keep in step with pubspec.yaml; sent as `X-Giov-Client` so the dashboard can show where the
 /// chat is installed.
-const giovSdkVersion = '0.2.0';
+const giovSdkVersion = '0.3.0';
 const giovClientMarker = 'flutter/$giovSdkVersion';
 const giovDefaultBaseUrl = 'https://api.giovchat.app';
 
@@ -1067,6 +1068,36 @@ class GiovChatClient {
     final result = GiovRatingResult.tryParse(body, requestId: requestId);
     if (result == null) {
       throw const GiovInvalidResponseException('Invalid rating response.');
+    }
+    return result;
+  }
+
+  /// Answers the conversation's NPS survey (`POST /conversations/{id}/nps`, a score from 0 to 10).
+  /// Leave [requestId] out to answer the open card. The same answer again is a no-op; a different
+  /// one replaces it for 24 hours. Throws [GiovRatingException] (`invalidNps`, `requestNotFound`,
+  /// `npsClosed`, `unsupported`), [GiovRateLimitedException], [GiovSessionExpiredException] or a
+  /// transport failure.
+  Future<GiovNpsResult> submitNps(int score,
+      {String? comment, String? requestId}) async {
+    if (score < 0 || score > 10) {
+      throw const GiovRatingException(GiovRatingProblem.invalidNps,
+          'The score must be a whole number from 0 to 10.',
+          code: 'invalid_nps');
+    }
+    final text = comment?.trim() ?? '';
+    if (text.length > maxNpsComment) {
+      throw const GiovRatingException(
+          GiovRatingProblem.invalidNps, 'The comment is too long.',
+          code: 'invalid_nps');
+    }
+    final body = await _visitorPost('/nps', {
+      'score': score,
+      if (requestId != null) 'requestId': requestId,
+      if (text.isNotEmpty) 'comment': text,
+    });
+    final result = GiovNpsResult.tryParse(body, requestId: requestId);
+    if (result == null) {
+      throw const GiovInvalidResponseException('Invalid survey response.');
     }
     return result;
   }

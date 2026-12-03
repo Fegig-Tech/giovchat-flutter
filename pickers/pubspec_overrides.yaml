@@ -1,0 +1,5 @@
+# Local development in this repository only: use the giovchat package next to this folder.
+# `pub publish` ignores this file; the published package depends on giovchat from pub.dev.
+dependency_overrides:
+  giovchat:
+    path: ..

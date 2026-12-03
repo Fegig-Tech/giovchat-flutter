@@ -107,6 +107,115 @@ class GiovRatingBlock {
       );
 }
 
+int? _npsScore(Object? value) =>
+    value is num && value == value.roundToDouble() && value >= 0 && value <= 10
+        ? value.toInt()
+        : null;
+
+/// The `nps` block of a message (docs/protocol, "NPS survey"): the "How likely are you to recommend
+/// us?" survey, answered with a score from 0 to 10 and an optional comment. [closesAt] is epoch
+/// milliseconds; the server decides (7 days to answer, then 24 hours to change the answer).
+class GiovNpsBlock {
+  const GiovNpsBlock({
+    required this.requestId,
+    required this.closesAt,
+    this.score,
+    this.comment,
+  });
+
+  /// The block in a message's `blocks`; null for any other (or malformed) block.
+  static GiovNpsBlock? tryParse(Object? json) {
+    final map = asMap(json);
+    final requestId = _nonEmpty(map['requestId']);
+    final closesAt = map['closesAt'];
+    if (map['type'] != 'nps' ||
+        requestId == null ||
+        closesAt is! num ||
+        !closesAt.isFinite ||
+        closesAt <= 0) {
+      return null;
+    }
+    final score = _npsScore(map['score']);
+    return GiovNpsBlock(
+      requestId: requestId,
+      closesAt: closesAt.toInt(),
+      score: score,
+      comment: score != null ? _nonEmpty(map['comment']) : null,
+    );
+  }
+
+  final String requestId;
+
+  /// When the card stops accepting answers or changes (epoch milliseconds).
+  final int closesAt;
+
+  /// The visitor's answer (0 to 10), once given.
+  final int? score;
+  final String? comment;
+
+  bool get answered => score != null;
+
+  GiovNpsBlock copyWith({
+    int? closesAt,
+    int? score,
+    String? comment,
+    bool clearAnswer = false,
+  }) =>
+      GiovNpsBlock(
+        requestId: requestId,
+        closesAt: closesAt ?? this.closesAt,
+        score: clearAnswer ? score : score ?? this.score,
+        comment: clearAnswer ? comment : comment ?? this.comment,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is GiovNpsBlock &&
+      other.requestId == requestId &&
+      other.closesAt == closesAt &&
+      other.score == score &&
+      other.comment == comment;
+
+  @override
+  int get hashCode => Object.hash(requestId, closesAt, score, comment);
+}
+
+/// The server's answer to an NPS survey (`POST /conversations/{id}/nps`).
+class GiovNpsResult {
+  const GiovNpsResult({
+    required this.requestId,
+    required this.score,
+    required this.closesAt,
+    this.comment,
+    this.answeredAt,
+  });
+
+  static GiovNpsResult? tryParse(Object? json, {String? requestId}) {
+    final map = asMap(json);
+    final id = _nonEmpty(map['requestId']) ?? requestId;
+    final score = _npsScore(map['score']);
+    final closesAt = map['closesAt'];
+    if (id == null || score == null || closesAt is! num || !closesAt.isFinite) {
+      return null;
+    }
+    final answeredAt = map['answeredAt'];
+    return GiovNpsResult(
+      requestId: id,
+      score: score,
+      closesAt: closesAt.toInt(),
+      comment: _nonEmpty(map['comment']),
+      answeredAt:
+          answeredAt is num && answeredAt.isFinite ? answeredAt.toInt() : null,
+    );
+  }
+
+  final String requestId;
+  final int score;
+  final int closesAt;
+  final String? comment;
+  final int? answeredAt;
+}
+
 /// The `rating` socket frame: a card was answered, changed or replaced (on any device).
 class GiovRatingFrame {
   const GiovRatingFrame({
@@ -416,6 +525,7 @@ class GiovMessage {
     this.streamId,
     this.isStreaming = false,
     this.rating,
+    this.nps,
     this.feedback,
   });
 
@@ -453,6 +563,9 @@ class GiovMessage {
   /// The conversation rating card this message carries (a "How did we do?" request).
   final GiovRatingBlock? rating;
 
+  /// The NPS survey card this message carries (the "How likely are you to recommend us?" question).
+  final GiovNpsBlock? nps;
+
   /// The visitor's own thumb on this GiovBot answer ([GiovFeedbackValue.up] or [GiovFeedbackValue.down]).
   final GiovFeedbackValue? feedback;
 
@@ -489,6 +602,27 @@ class GiovMessage {
         streamId: streamId,
         isStreaming: isStreaming ?? this.isStreaming,
         rating: rating,
+        nps: nps,
+        feedback: feedback,
+      );
+
+  /// This message with another NPS card (null removes it).
+  GiovMessage withNps(GiovNpsBlock? value) => GiovMessage(
+        id: id,
+        role: role,
+        content: content,
+        createdAt: createdAt,
+        isBot: isBot,
+        isAutomated: isAutomated,
+        senderName: senderName,
+        senderAvatar: senderAvatar,
+        attachments: attachments,
+        delivery: delivery,
+        clientMessageId: clientMessageId,
+        streamId: streamId,
+        isStreaming: isStreaming,
+        rating: rating,
+        nps: value,
         feedback: feedback,
       );
 
@@ -508,6 +642,7 @@ class GiovMessage {
         streamId: streamId,
         isStreaming: isStreaming,
         rating: value,
+        nps: nps,
         feedback: feedback,
       );
 
@@ -527,6 +662,7 @@ class GiovMessage {
         streamId: streamId,
         isStreaming: isStreaming,
         rating: rating,
+        nps: nps,
         feedback: value == GiovFeedbackValue.none ? null : value,
       );
 
@@ -572,6 +708,12 @@ class GiovMessage {
           ? (map['blocks']! as List)
               .map(GiovRatingBlock.tryParse)
               .whereType<GiovRatingBlock>()
+              .firstOrNull
+          : null,
+      nps: map['blocks'] is List
+          ? (map['blocks']! as List)
+              .map(GiovNpsBlock.tryParse)
+              .whereType<GiovNpsBlock>()
               .firstOrNull
           : null,
       feedback: isBot

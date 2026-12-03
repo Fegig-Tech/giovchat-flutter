@@ -28,6 +28,7 @@ import 'i18n.dart';
 import 'identity.dart';
 import 'models.dart';
 import 'outbox.dart';
+import 'nps.dart';
 import 'rating.dart';
 import 'session_store.dart';
 import 'socket.dart';
@@ -1288,6 +1289,34 @@ class GiovChatController extends ChangeNotifier {
       return result;
     } on GiovRatingException catch (failure) {
       _noteRatingFailure(failure, id);
+      rethrow;
+    }
+  }
+
+  /// Answers an NPS survey card with [score] (0 to 10) and an optional [comment]. The card on screen
+  /// is patched on success and made read-only when the server says it is closed. Throws what
+  /// [GiovChatClient.submitNps] throws.
+  Future<GiovNpsResult> submitNps(int score,
+      {String? comment, String? requestId}) async {
+    if (_disposed || _client.session == null) {
+      throw const GiovDisconnectedException('Chat is not connected.');
+    }
+    try {
+      final result = await _client.submitNps(score,
+          comment: comment, requestId: requestId);
+      if (_disposed) return result;
+      _messages = patchNps(_messages, result);
+      _changed();
+      return result;
+    } on GiovRatingException catch (failure) {
+      if (!_disposed &&
+          requestId != null &&
+          (failure.problem == GiovRatingProblem.npsClosed ||
+              failure.problem == GiovRatingProblem.requestNotFound)) {
+        _messages = markNpsClosed(_messages, requestId,
+            nowMs: _clock().millisecondsSinceEpoch);
+        _changed();
+      }
       rethrow;
     }
   }

@@ -4,6 +4,22 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
+### Added
+
+- **NPS survey card:** the `nps` message block ("How likely are you to recommend us?", sent after a conversation is closed) is drawn as a card with the scale 0 to 10 and an optional comment (1,000 characters), answered with `POST /conversations/{id}/nps`. The answer shows at once and is rolled back with a message when it fails; the card then shows "Thanks · n/10" and can be changed for 24 hours after the first answer; it is read-only past `closesAt` (7 days to answer) or when the server answers `nps_closed` or `request_not_found`. The scale is a radio group with accessible labels ("7 out of 10"), in the five shipped languages. `ratingCard: false` also turns it off. New `GiovNpsCard`, `GiovChatController.submitNps`, `GiovChatClient.submitNps`, `GiovRatingProblem.invalidNps` and `npsClosed`, strings `npsScale`, `npsLow`, `npsHigh`, `npsClosed`, `npsScore`, `npsThanks`.
+- **`giovchat_pickers` add-on:** a separate package (`packages/sdk-flutter/pickers`) with `giovSystemPicker(context)`, the system photo picker (`image_picker`) and document picker (`file_picker`), as a ready `GiovChat(attachmentPicker: ...)`. The core package has no plugin dependencies and, without a picker, hides the attach button as before. A pick with more files than fit now gets the usual "up to N files" message.
+- **Message-length warning:** a message over 2,000 characters now shows "Message is too long. Keep it under 2000 characters." under the composer (announced to screen readers, in the five shipped languages) and Send waits until it fits. New string `messageTooLong`, new `giovMessageTooLong`.
+
+### Changed
+
+- Source-breaking, small: `GiovRatingProblem` gains `invalidNps` and `npsClosed` (an exhaustive `switch` over it needs two more cases), and `GiovMessage` gains an `nps` field. `GiovChatStrings` gains new strings that all have English defaults.
+- A long paste is no longer cut to 2,000 characters; it is kept whole and flagged instead (`GiovMessageLengthLimit` is removed; it was not exported).
+
+- The pub.dev documentation link and the README link to this SDK's install guide,
+  [giovchat.app/docs/mobile/flutter](https://giovchat.app/docs/mobile/flutter).
+
 ## [0.2.0] - 2026-11-13
 
 ### Added

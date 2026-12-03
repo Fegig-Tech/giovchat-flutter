@@ -1,46 +1,19 @@
 /// The composer row (attach, multiline input, send) and the strip of files waiting to be sent.
 library;
 
-import 'dart:math' as math;
-
 // Flutter 3.47 deprecates this import (Material moves to its own package); the SDK still supports Flutter 3.22.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../core/attachments.dart';
 import '../core/controller.dart';
 import '../core/outbox.dart' show maxMessageChars;
 import 'look.dart';
 
-/// Keeps the text within [max] UTF-16 code units, the unit the server counts (a Dart `String.length`).
-/// `maxLength` would count characters, so emoji-heavy text could pass it and be refused. Longer text
-/// (a paste) is cut at the limit, never between the two halves of a surrogate pair.
-class GiovMessageLengthLimit extends TextInputFormatter {
-  const GiovMessageLengthLimit([this.max = maxMessageChars]);
-
-  final int max;
-
-  @override
-  TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
-    final text = newValue.text;
-    // While an input method composes, wait for the composed text.
-    if (text.length <= max || newValue.composing.isValid) return newValue;
-    var end = max;
-    final last = text.codeUnitAt(end - 1);
-    if (last >= 0xD800 && last <= 0xDBFF) end -= 1;
-    final selection = newValue.selection;
-    return TextEditingValue(
-      text: text.substring(0, end),
-      selection: selection.isValid
-          ? selection.copyWith(
-              baseOffset: math.min(selection.baseOffset, end),
-              extentOffset: math.min(selection.extentOffset, end))
-          : TextSelection.collapsed(offset: end),
-    );
-  }
-}
+/// Whether the message as it will be sent (trimmed) is over [max] UTF-16 code units, the unit the
+/// server counts (a Dart `String.length`). Nothing is cut: the composer warns and Send waits.
+bool giovMessageTooLong(String text, [int max = maxMessageChars]) =>
+    text.trim().length > max;
 
 class Composer extends StatelessWidget {
   const Composer({
@@ -53,6 +26,7 @@ class Composer extends StatelessWidget {
     required this.onChanged,
     this.onAttach,
     this.attachEnabled = true,
+    this.tooLong = false,
   });
 
   final TextEditingController textController;
@@ -66,6 +40,9 @@ class Composer extends StatelessWidget {
   final VoidCallback? onAttach;
   final bool attachEnabled;
 
+  /// The message is over the server's limit: a warning shows under the row (Send is off in [canSend]).
+  final bool tooLong;
+
   @override
   Widget build(BuildContext context) {
     final look = GiovChatScope.of(context);
@@ -78,90 +55,107 @@ class Composer extends StatelessWidget {
           color: look.composerColor,
           border: Border(top: BorderSide(color: look.divider, width: 0.5))),
       padding: const EdgeInsets.all(10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (onAttach != null) ...[
-            Semantics(
-              button: true,
-              enabled: attachEnabled,
-              label: strings.attachFile,
-              excludeSemantics: true,
-              child: Opacity(
-                opacity: attachEnabled ? 1 : 0.4,
-                child: InkResponse(
-                  key: const ValueKey('giov-attach'),
-                  onTap: attachEnabled ? onAttach : null,
-                  radius: 24,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: look.inputBorder)),
-                    child: Icon(Icons.add, size: 22, color: look.secondaryText),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (onAttach != null) ...[
+                Semantics(
+                  button: true,
+                  enabled: attachEnabled,
+                  label: strings.attachFile,
+                  excludeSemantics: true,
+                  child: Opacity(
+                    opacity: attachEnabled ? 1 : 0.4,
+                    child: InkResponse(
+                      key: const ValueKey('giov-attach'),
+                      onTap: attachEnabled ? onAttach : null,
+                      radius: 24,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: look.inputBorder)),
+                        child: Icon(Icons.add,
+                            size: 22, color: look.secondaryText),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Semantics(
+                  label: strings.messageInput,
+                  child: TextField(
+                    key: const ValueKey('giov-input'),
+                    controller: textController,
+                    enabled: enabled,
+                    minLines: 1,
+                    maxLines: 5,
+                    keyboardType: TextInputType.multiline,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: onChanged,
+                    style: look.style.text(
+                        TextStyle(fontSize: 14, color: look.text),
+                        look.style.input),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: placeholder,
+                      hintStyle: look.hintStyle,
+                      filled: true,
+                      fillColor: look.inputFill,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 13),
+                      enabledBorder: border,
+                      disabledBorder: border,
+                      focusedBorder: border.copyWith(
+                          borderSide:
+                              BorderSide(color: look.primary, width: 1.5)),
+                      border: border,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Semantics(
-              label: strings.messageInput,
-              child: TextField(
-                key: const ValueKey('giov-input'),
-                controller: textController,
-                enabled: enabled,
-                minLines: 1,
-                maxLines: 5,
-                inputFormatters: const [GiovMessageLengthLimit()],
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: onChanged,
-                style: look.style.text(
-                    TextStyle(fontSize: 14, color: look.text),
-                    look.style.input),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: placeholder,
-                  hintStyle: look.hintStyle,
-                  filled: true,
-                  fillColor: look.inputFill,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                  enabledBorder: border,
-                  disabledBorder: border,
-                  focusedBorder: border.copyWith(
-                      borderSide: BorderSide(color: look.primary, width: 1.5)),
-                  border: border,
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                enabled: canSend,
+                label: strings.sendMessage,
+                excludeSemantics: true,
+                child: Opacity(
+                  opacity: canSend ? 1 : 0.35,
+                  child: InkResponse(
+                    key: const ValueKey('giov-send'),
+                    onTap: canSend ? onSend : null,
+                    radius: 24,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle, color: look.buttonColor),
+                      child: Icon(Icons.arrow_upward,
+                          size: 20, color: look.buttonTextStyle.color),
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Semantics(
-            button: true,
-            enabled: canSend,
-            label: strings.sendMessage,
-            excludeSemantics: true,
-            child: Opacity(
-              opacity: canSend ? 1 : 0.35,
-              child: InkResponse(
-                key: const ValueKey('giov-send'),
-                onTap: canSend ? onSend : null,
-                radius: 24,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle, color: look.buttonColor),
-                  child: Icon(Icons.arrow_upward,
-                      size: 20, color: look.buttonTextStyle.color),
-                ),
+          if (tooLong)
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text(strings.messageTooLong(maxMessageChars),
+                    key: const ValueKey('giov-too-long'),
+                    style: look.errorStyle.copyWith(fontSize: 12)),
               ),
             ),
-          ),
         ],
       ),
     );

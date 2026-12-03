@@ -19,6 +19,10 @@ const giovLocales = <String>['en', 'fr', 'es', 'pt', 'de'];
 
 String _enRatingFace(int score) =>
     const ['Very bad', 'Bad', 'Okay', 'Good', 'Great'][(score - 1).clamp(0, 4)];
+String _enMessageTooLong(int max) =>
+    'Message is too long. Keep it under $max characters.';
+String _enNpsScore(int score) => '$score out of 10';
+String _enNpsThanks(int score) => 'Thanks · $score/10';
 String _enRatingWait(int seconds) =>
     'Too many requests. Please wait $seconds s and try again.';
 
@@ -58,6 +62,7 @@ class GiovChatStrings {
     required this.typeNotAllowed,
     required this.fileTooLarge,
     required this.tooManyFiles,
+    this.messageTooLong = _enMessageTooLong,
     required this.openAttachment,
     required this.attachment,
     required this.image,
@@ -78,6 +83,12 @@ class GiovChatStrings {
     this.ratingChange = 'Change',
     this.ratingCancel = 'Cancel',
     this.ratingClosed = 'This rating request has closed.',
+    this.npsScale = 'How likely are you to recommend us, from 0 to 10',
+    this.npsLow = 'Not at all likely',
+    this.npsHigh = 'Extremely likely',
+    this.npsClosed = 'This survey has closed.',
+    this.npsScore = _enNpsScore,
+    this.npsThanks = _enNpsThanks,
     this.ratingFailed = 'Couldn\'t send. Please try again.',
     this.ratingTooMany = 'You have changed this rating too many times.',
     this.ratingWait = _enRatingWait,
@@ -162,6 +173,9 @@ class GiovChatStrings {
   final String Function(String) typeNotAllowed;
   final String Function(String, num) fileTooLarge;
   final String Function(int) tooManyFiles;
+
+  /// Under the composer while the message is over the server's limit.
+  final String Function(int) messageTooLong;
   final String Function(String) openAttachment;
   final String attachment;
   final String image;
@@ -202,6 +216,15 @@ class GiovChatStrings {
 
   /// Shown in place of a card that no longer takes answers.
   final String ratingClosed;
+
+  /// The NPS survey card: the scale's accessible name, the two ends of the scale, the read-only
+  /// sentence, a score's accessible label ("7 out of 10") and the thanks line ("Thanks · 7/10").
+  final String npsScale;
+  final String npsLow;
+  final String npsHigh;
+  final String npsClosed;
+  final String Function(int) npsScore;
+  final String Function(int) npsThanks;
 
   /// Error: the rating could not be sent; try again.
   final String ratingFailed;
@@ -272,6 +295,7 @@ class GiovChatStrings {
     String Function(String)? typeNotAllowed,
     String Function(String, num)? fileTooLarge,
     String Function(int)? tooManyFiles,
+    String Function(int)? messageTooLong,
     String Function(String)? openAttachment,
     String? attachment,
     String? image,
@@ -292,6 +316,12 @@ class GiovChatStrings {
     String? ratingChange,
     String? ratingCancel,
     String? ratingClosed,
+    String? npsScale,
+    String? npsLow,
+    String? npsHigh,
+    String? npsClosed,
+    String Function(int)? npsScore,
+    String Function(int)? npsThanks,
     String? ratingFailed,
     String? ratingTooMany,
     String Function(int)? ratingWait,
@@ -340,6 +370,7 @@ class GiovChatStrings {
         typeNotAllowed: typeNotAllowed ?? this.typeNotAllowed,
         fileTooLarge: fileTooLarge ?? this.fileTooLarge,
         tooManyFiles: tooManyFiles ?? this.tooManyFiles,
+        messageTooLong: messageTooLong ?? this.messageTooLong,
         openAttachment: openAttachment ?? this.openAttachment,
         attachment: _keep(attachment) ?? this.attachment,
         image: _keep(image) ?? this.image,
@@ -360,6 +391,12 @@ class GiovChatStrings {
         ratingChange: _keep(ratingChange) ?? this.ratingChange,
         ratingCancel: _keep(ratingCancel) ?? this.ratingCancel,
         ratingClosed: _keep(ratingClosed) ?? this.ratingClosed,
+        npsScale: _keep(npsScale) ?? this.npsScale,
+        npsLow: _keep(npsLow) ?? this.npsLow,
+        npsHigh: _keep(npsHigh) ?? this.npsHigh,
+        npsClosed: _keep(npsClosed) ?? this.npsClosed,
+        npsScore: npsScore ?? this.npsScore,
+        npsThanks: npsThanks ?? this.npsThanks,
         ratingFailed: _keep(ratingFailed) ?? this.ratingFailed,
         ratingTooMany: _keep(ratingTooMany) ?? this.ratingTooMany,
         ratingWait: ratingWait ?? this.ratingWait,
@@ -414,6 +451,8 @@ final GiovChatStrings _en = GiovChatStrings(
   fileTooLarge: (name, maxMb) =>
       '$name: files must be ${_n(maxMb)} MB or smaller.',
   tooManyFiles: (max) => 'You can attach up to $max files at a time.',
+  messageTooLong: (max) =>
+      'Message is too long. Keep it under $max characters.',
   openAttachment: (name) => 'Open $name',
   attachment: 'Attachment',
   image: 'Image',
@@ -440,6 +479,12 @@ final GiovChatStrings _en = GiovChatStrings(
   ratingChange: 'Change',
   ratingCancel: 'Cancel',
   ratingClosed: 'This rating request has closed.',
+  npsScale: 'How likely are you to recommend us, from 0 to 10',
+  npsLow: 'Not at all likely',
+  npsHigh: 'Extremely likely',
+  npsClosed: 'This survey has closed.',
+  npsScore: (n) => '$n out of 10',
+  npsThanks: (n) => 'Thanks · $n/10',
   ratingFailed: 'Couldn\'t send. Please try again.',
   ratingTooMany: 'You have changed this rating too many times.',
   ratingWait: (seconds) =>
@@ -491,6 +536,8 @@ final GiovChatStrings _fr = GiovChatStrings(
       '$name : les fichiers doivent faire ${_n(maxMb)} Mo maximum.',
   tooManyFiles: (max) =>
       'Vous pouvez joindre jusqu\'à $max fichiers à la fois.',
+  messageTooLong: (max) =>
+      'Le message est trop long. Gardez-le sous $max caractères.',
   openAttachment: (name) => 'Ouvrir $name',
   attachment: 'Pièce jointe',
   image: 'Image',
@@ -517,6 +564,12 @@ final GiovChatStrings _fr = GiovChatStrings(
   ratingChange: 'Modifier',
   ratingCancel: 'Annuler',
   ratingClosed: 'Cette demande d\'évaluation est terminée.',
+  npsScale: 'Quelle est la probabilité que vous nous recommandiez, de 0 à 10',
+  npsLow: 'Pas du tout probable',
+  npsHigh: 'Extrêmement probable',
+  npsClosed: 'Ce sondage est terminé.',
+  npsScore: (n) => '$n sur 10',
+  npsThanks: (n) => 'Merci · $n/10',
   ratingFailed: 'Envoi impossible. Réessayez.',
   ratingTooMany: 'Vous avez trop souvent modifié cette note.',
   ratingWait: (seconds) =>
@@ -567,6 +620,8 @@ final GiovChatStrings _es = GiovChatStrings(
   fileTooLarge: (name, maxMb) =>
       '$name: los archivos deben pesar ${_n(maxMb)} MB o menos.',
   tooManyFiles: (max) => 'Puedes adjuntar hasta $max archivos a la vez.',
+  messageTooLong: (max) =>
+      'El mensaje es demasiado largo. Mantenlo por debajo de $max caracteres.',
   openAttachment: (name) => 'Abrir $name',
   attachment: 'Archivo adjunto',
   image: 'Imagen',
@@ -593,6 +648,12 @@ final GiovChatStrings _es = GiovChatStrings(
   ratingChange: 'Cambiar',
   ratingCancel: 'Cancelar',
   ratingClosed: 'Esta solicitud de valoración ha terminado.',
+  npsScale: '¿Qué probabilidad hay de que nos recomiendes, de 0 a 10?',
+  npsLow: 'Nada probable',
+  npsHigh: 'Muy probable',
+  npsClosed: 'Esta encuesta ha terminado.',
+  npsScore: (n) => '$n de 10',
+  npsThanks: (n) => 'Gracias · $n/10',
   ratingFailed: 'No se pudo enviar. Inténtalo de nuevo.',
   ratingTooMany: 'Has cambiado esta valoración demasiadas veces.',
   ratingWait: (seconds) =>
@@ -643,6 +704,8 @@ final GiovChatStrings _pt = GiovChatStrings(
   fileTooLarge: (name, maxMb) =>
       '$name: os arquivos devem ter até ${_n(maxMb)} MB.',
   tooManyFiles: (max) => 'Você pode anexar até $max arquivos por vez.',
+  messageTooLong: (max) =>
+      'A mensagem é muito longa. Mantenha-a abaixo de $max caracteres.',
   openAttachment: (name) => 'Abrir $name',
   attachment: 'Anexo',
   image: 'Imagem',
@@ -669,6 +732,12 @@ final GiovChatStrings _pt = GiovChatStrings(
   ratingChange: 'Alterar',
   ratingCancel: 'Cancelar',
   ratingClosed: 'Este pedido de avaliação foi encerrado.',
+  npsScale: 'Qual a probabilidade de você nos recomendar, de 0 a 10',
+  npsLow: 'Nada provável',
+  npsHigh: 'Extremamente provável',
+  npsClosed: 'Esta pesquisa foi encerrada.',
+  npsScore: (n) => '$n de 10',
+  npsThanks: (n) => 'Obrigado · $n/10',
   ratingFailed: 'Não foi possível enviar. Tente novamente.',
   ratingTooMany: 'Você alterou esta avaliação vezes demais.',
   ratingWait: (seconds) =>
@@ -720,6 +789,8 @@ final GiovChatStrings _de = GiovChatStrings(
   fileTooLarge: (name, maxMb) =>
       '$name: Dateien dürfen höchstens ${_n(maxMb)} MB groß sein.',
   tooManyFiles: (max) => 'Du kannst bis zu $max Dateien auf einmal anhängen.',
+  messageTooLong: (max) =>
+      'Die Nachricht ist zu lang. Halte sie unter $max Zeichen.',
   openAttachment: (name) => '$name öffnen',
   attachment: 'Anhang',
   image: 'Bild',
@@ -746,6 +817,13 @@ final GiovChatStrings _de = GiovChatStrings(
   ratingChange: 'Ändern',
   ratingCancel: 'Abbrechen',
   ratingClosed: 'Diese Bewertungsanfrage ist beendet.',
+  npsScale:
+      'Wie wahrscheinlich ist es, dass du uns weiterempfiehlst, von 0 bis 10',
+  npsLow: 'Überhaupt nicht wahrscheinlich',
+  npsHigh: 'Äußerst wahrscheinlich',
+  npsClosed: 'Diese Umfrage ist beendet.',
+  npsScore: (n) => '$n von 10',
+  npsThanks: (n) => 'Danke · $n/10',
   ratingFailed: 'Senden fehlgeschlagen. Bitte versuche es erneut.',
   ratingTooMany: 'Du hast diese Bewertung zu oft geändert.',
   ratingWait: (seconds) =>
